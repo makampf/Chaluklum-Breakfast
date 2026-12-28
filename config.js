@@ -2,7 +2,7 @@ export const config = {
   // Adresse der Firebase Realtime Database, z. B.
   // "https://mein-projekt-default-rtdb.asia-southeast1.firebasedatabase.app"
   // Solange das Feld leer ist, speichert die Seite nur auf dem eigenen Gerät.
-  databaseURL: "",
+  databaseURL: "https://chaloklum-breakfast-default-rtdb.asia-southeast1.firebasedatabase.app",
 
   villa: "7",
   timeZone: "Asia/Bangkok",
