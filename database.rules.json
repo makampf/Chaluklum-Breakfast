@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "breakfast": {
+      ".read": true,
+      "orders": {
+        "$day": {
+          "$person": {
+            ".write": "$day.matches(/^(2026-12-(28|29|30|31)|2027-01-0[123])$/) && $person.matches(/^(marv|matze|katha|sophie|leni|philipp)$/)",
+            "items": {
+              "$item": {
+                ".validate": "$item.matches(/^[a-z_]{2,40}$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 20 && newData.val() % 1 === 0"
+              }
+            },
+            "note": { ".validate": "newData.isString() && newData.val().length <= 300" },
+            "glutenFree": { ".validate": "newData.isBoolean()" },
+            "lactoseFree": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        }
+      },
+      "days": {
+        "$day": {
+          ".write": "$day.matches(/^(2026-12-(28|29|30|31)|2027-01-0[123])$/)",
+          "time": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "sent": {
+            "at": { ".validate": "newData.isNumber()" },
+            "text": { ".validate": "newData.isString() && newData.val().length <= 8000" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Frühstück Villa 7</title>
+  <meta name="description" content="Gemeinsame Frühstücksbestellung für Villa 7">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#4a382c">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="sheet">
+    <header class="masthead">
+      <h1>Breakfast</h1>
+      <p>Villa 7 <span id="status" role="status"></span></p>
+    </header>
+
+    <p id="notice" class="notice" hidden></p>
+
+    <div class="pickers">
+      <div id="days" class="days" role="group" aria-label="Tag"></div>
+      <div id="people" class="people" role="group" aria-label="Person"></div>
+    </div>
+
+    <section id="order" aria-labelledby="order-title">
+      <p id="order-empty" class="empty">Für wen bestellst du? Tippe oben auf einen Namen.</p>
+      <div id="order-form" hidden>
+        <h2 id="order-title"></h2>
+        <div id="menu" class="menu"></div>
+        <div class="extras">
+          <h3>Additional Request</h3>
+          <div class="checks">
+            <label><input type="checkbox" id="gluten"> Gluten Free</label>
+            <label><input type="checkbox" id="lactose"> Lactose Free</label>
+          </div>
+          <label class="note" for="note">Allergien und Wünsche, am besten auf Englisch</label>
+          <textarea id="note" rows="2" maxlength="300"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section id="overview" aria-labelledby="overview-title" hidden>
+      <h2 id="overview-title"></h2>
+      <p id="missing" class="missing"></p>
+      <div class="time">
+        <label for="time">Uhrzeit</label>
+        <select id="time"></select>
+      </div>
+      <div class="switch" role="group" aria-label="Ansicht">
+        <button type="button" id="by-item" aria-pressed="true">Nach Gericht</button>
+        <button type="button" id="by-person" aria-pressed="false">Nach Person</button>
+      </div>
+      <div id="summary"></div>
+      <div class="send">
+        <p id="sent" hidden></p>
+        <a id="whatsapp" class="button primary" target="_blank" rel="noopener">Per WhatsApp senden</a>
+        <button type="button" id="copy" class="button">Text kopieren</button>
+        <details>
+          <summary>Nachricht ansehen</summary>
+          <pre id="preview"></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Bereich">
+    <a href="#bestellen" id="tab-order">Bestellen</a>
+    <a href="#uebersicht" id="tab-overview">Übersicht</a>
+  </nav>
+  <noscript>Diese Seite braucht JavaScript.</noscript>
+</body>
+</html>
