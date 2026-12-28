@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#4a382c">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script type="module" src="app.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script type="module" src="app.js?v=3"></script>
 </head>
 <body>
   <main class="sheet">
@@ -24,12 +24,15 @@
     <div class="pickers">
       <div id="days" class="days" role="group" aria-label="Tag"></div>
       <div id="people" class="people" role="group" aria-label="Person"></div>
+      <p id="locked" class="locked" hidden>Abgesendet und eingefroren. <a href="#uebersicht">Zur Übersicht</a></p>
     </div>
 
     <section id="order" aria-labelledby="order-title">
       <p id="order-empty" class="empty">Für wen bestellst du? Tippe oben auf einen Namen.</p>
       <div id="order-form" hidden>
         <h2 id="order-title"></h2>
+        <fieldset id="fields">
+        <button type="button" id="copy-previous" class="button plain"></button>
         <div id="menu" class="menu"></div>
         <div class="extras">
           <h3>Additional Request</h3>
@@ -40,6 +43,7 @@
           <label class="note" for="note">Allergien und Wünsche, am besten auf Englisch</label>
           <textarea id="note" rows="2" maxlength="300"></textarea>
         </div>
+        </fieldset>
       </div>
     </section>
 
@@ -59,6 +63,8 @@
         <p id="sent" hidden></p>
         <a id="whatsapp" class="button primary" target="_blank" rel="noopener">Per WhatsApp senden</a>
         <button type="button" id="copy" class="button">Text kopieren</button>
+        <button type="button" id="lock" class="button plain wide">Als abgesendet abhaken und einfrieren</button>
+        <button type="button" id="unlock" class="button plain wide">Bestellung wieder öffnen</button>
         <details>
           <summary>Nachricht ansehen</summary>
           <pre id="preview"></pre>

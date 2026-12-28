@@ -1,8 +1,8 @@
 // Die Nummer hinter ?v= bei Änderungen hier und in index.html erhöhen, sonst mischt der
 // Browser-Zwischenspeicher bis zu zehn Minuten lang alte und neue Dateien.
-import { config } from "./config.js?v=2";
-import { menu, lines } from "./menu.js?v=2";
-import { createStore } from "./store.js?v=2";
+import { config } from "./config.js?v=3";
+import { menu, lines } from "./menu.js?v=3";
+import { createStore } from "./store.js?v=3";
 
 const MAX_COUNT = 20;
 const PERSON_KEY = "breakfast:person";
@@ -30,8 +30,15 @@ const orderOf = (personId) => data.orders?.[day]?.[personId] ?? {};
 const countOf = (personId, itemId) => orderOf(personId).items?.[itemId] ?? 0;
 const hasOrder = (personId) => Object.keys(orderOf(personId)).length > 0;
 const timeOf = () => data.days?.[day]?.time ?? config.times[0];
+const previousDay = () => config.days[config.days.indexOf(day) - 1];
+
+// sent.text = Bestellung, wie sie zuletzt an WhatsApp übergeben oder kopiert wurde
+// sent.at   = Zeitpunkt des Abhakens. Ist er gesetzt, ist der Tag für alle eingefroren.
+const sentOf = (dayId) => data.days?.[dayId]?.sent ?? {};
+const isLocked = (dayId = day) => Boolean(sentOf(dayId).at);
 
 function saveOrder(field, value) {
+  if (isLocked()) return;
   store.set({ [`orders/${day}/${person}/${field}`]: value });
 }
 
@@ -81,12 +88,19 @@ function tally(count) {
   return svg;
 }
 
+function checkMark() {
+  const template = document.createElement("template");
+  template.innerHTML = '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 9l3.8 4L13.5 3"/></svg>';
+  return template.content.firstChild;
+}
+
 // --- Einmalig aufbauen -----------------------------------------------------
 
 const dayButtons = config.days.map((id) => {
-  const button = h("button", { type: "button", ariaLabel: formatDay(id, "de-DE", { weekday: "long", day: "numeric", month: "long" }) },
+  const button = h("button", { type: "button" },
     h("small", {}, formatDay(id, "de-DE", { weekday: "short" }).replace(".", "")),
-    h("b", {}, String(Number(id.slice(8)))));
+    h("b", {}, String(Number(id.slice(8)))),
+    checkMark());
   button.onclick = () => {
     commitNote();
     day = id;
@@ -170,6 +184,21 @@ $("time").onchange = (e) => store.set({ [`days/${day}/time`]: e.target.value ===
 $("gluten").onchange = (e) => saveOrder("glutenFree", e.target.checked || null);
 $("lactose").onchange = (e) => saveOrder("lactoseFree", e.target.checked || null);
 
+$("copy-previous").onclick = () => {
+  $("note").blur();
+  commitNote();
+  const { name } = config.people.find((p) => p.id === person);
+  const weekday = (id) => formatDay(id, "de-DE", { weekday: "long" });
+  if (hasOrder(person) && !confirm(`Bestellung von ${name} für ${weekday(day)} durch die von ${weekday(previousDay())} ersetzen?`)) return;
+
+  const from = data.orders?.[previousDay()]?.[person] ?? {};
+  const items = new Set([...Object.keys(orderOf(person).items ?? {}), ...Object.keys(from.items ?? {})]);
+  const values = {};
+  for (const id of items) values[`orders/${day}/${person}/items/${id}`] = from.items?.[id] ?? null;
+  for (const field of ["note", "glutenFree", "lactoseFree"]) values[`orders/${day}/${person}/${field}`] = from[field] ?? null;
+  store.set(values);
+};
+
 // Die Notiz wird kurz nach dem Tippen gespeichert, spätestens beim Verlassen des Felds.
 let noteTimer = 0;
 function commitNote() {
@@ -192,14 +221,24 @@ $("by-item").onclick = () => { groupBy = "item"; render(); };
 $("by-person").onclick = () => { groupBy = "person"; render(); };
 
 $("whatsapp").onclick = () => {
-  const values = { [`days/${day}/sent`]: { at: Date.now(), text: messageBody() } };
+  const values = { [`days/${day}/sent/text`]: messageBody() };
   // Erst nach dem Öffnen speichern: Das Speichern rendert neu und würde den Link sonst vorher ändern.
   setTimeout(() => store.set(values));
 };
+$("lock").onclick = () => {
+  const body = messageBody();
+  const { text } = sentOf(day);
+  if (text !== undefined && text !== body
+    && !confirm("Seit der letzten WhatsApp-Nachricht hat sich etwas geändert. Haben die Gastgeber schon die neue Fassung?")) return;
+  store.set({ [`days/${day}/sent/at`]: Date.now(), [`days/${day}/sent/text`]: body });
+};
+// Der verschickte Text bleibt stehen, damit eine spätere Fassung als Änderung erkennbar ist.
+$("unlock").onclick = () => store.set({ [`days/${day}/sent/at`]: null });
 $("copy").onclick = async () => {
   const button = $("copy");
   try {
     await navigator.clipboard.writeText($("preview").textContent);
+    store.set({ [`days/${day}/sent/text`]: messageBody() });
     button.textContent = "Kopiert";
   } catch {
     document.querySelector(".send details").open = true;
@@ -265,12 +304,17 @@ function render() {
   const overview = location.hash === "#uebersicht";
 
   renderStatus();
-  for (const [id, button] of dayButtons) button.ariaPressed = String(id === day);
+  for (const [id, button] of dayButtons) {
+    button.ariaPressed = String(id === day);
+    button.classList.toggle("sent", isLocked(id));
+    button.ariaLabel = formatDay(id, "de-DE", { weekday: "long", day: "numeric", month: "long" }) + (isLocked(id) ? ", abgesendet" : "");
+  }
   for (const [id, button] of personButtons) {
     button.ariaPressed = String(id === person);
     button.classList.toggle("has-order", hasOrder(id));
   }
   $("people").hidden = overview;
+  $("locked").hidden = overview || !isLocked();
   $("order").hidden = overview;
   $("overview").hidden = !overview;
   $("tab-order").ariaCurrent = overview ? null : "page";
@@ -302,6 +346,13 @@ function renderOrder() {
   const { name } = config.people.find((p) => p.id === person);
   $("order-title").textContent = `${name}, ${formatDay(day, "de-DE", { weekday: "long", day: "numeric", month: "long" })}`;
 
+  $("fields").disabled = isLocked();
+  const previous = previousDay();
+  const hasPrevious = Boolean(data.orders?.[previous]?.[person]);
+  $("copy-previous").hidden = !previous || isLocked();
+  $("copy-previous").disabled = !hasPrevious;
+  $("copy-previous").textContent = hasPrevious ? "Vom Vortag übernehmen" : "Am Vortag nichts eingetragen";
+
   for (const [id, entry] of rows) {
     const count = countOf(person, id);
     if (count === entry.shown) continue;
@@ -315,13 +366,18 @@ function renderOrder() {
   }
   for (const { item, toggle, milkRows } of milkToggles) {
     const open = openMilk.has(item.id) || item.milkRows.some((r) => countOf(person, r.id));
-    toggle.hidden = open;
+    toggle.hidden = open || isLocked();
     for (const row of milkRows) row.hidden = !open;
   }
 
   const order = orderOf(person);
   $("gluten").checked = Boolean(order.glutenFree);
   $("lactose").checked = Boolean(order.lactoseFree);
+  if (isLocked()) {
+    clearTimeout(noteTimer);
+    noteTimer = 0;
+    $("note").value = order.note ?? "";
+  }
   // Während jemand tippt, nicht dazwischenfunken.
   if (!noteTimer && document.activeElement !== $("note")) $("note").value = order.note ?? "";
 }
@@ -330,7 +386,8 @@ function renderOverview() {
   $("overview-title").textContent = formatDay(day, "de-DE", { weekday: "long", day: "numeric", month: "long" });
   $("by-item").ariaPressed = String(groupBy === "item");
   $("by-person").ariaPressed = String(groupBy === "person");
-  if (document.activeElement !== $("time")) $("time").value = timeOf();
+  $("time").disabled = isLocked();
+  if (isLocked() || document.activeElement !== $("time")) $("time").value = timeOf();
 
   const missing = config.people.filter((p) => !hasOrder(p.id)).map((p) => p.name);
   const all = missing.length === config.people.length;
@@ -365,7 +422,7 @@ function summaryByPerson() {
       choosePerson(p.id);
       location.hash = "#bestellen";
     };
-    const block = h("div", { className: "block person" }, h("h3", {}, p.name, edit));
+    const block = h("div", { className: "block person" }, h("h3", {}, p.name, ...(isLocked() ? [] : [edit])));
     const items = lines.flatMap((c) => c.items).filter((i) => countOf(p.id, i.id));
     block.append(...items.map((i) =>
       h("div", { className: "total" }, h("b", {}, String(countOf(p.id, i.id))), h("span", {}, i.full))));
@@ -382,8 +439,10 @@ function wishText(order) {
 
 function renderSend(empty) {
   const body = messageBody();
-  const sent = data.days?.[day]?.sent;
-  const outdated = Boolean(sent) && sent.text !== body;
+  const { at, text } = sentOf(day);
+  const locked = isLocked();
+  const handedOver = text !== undefined;
+  const outdated = handedOver && text !== body;
 
   // Eine zweite Bestellung am selben Tag soll die erste ersetzen, nicht ergänzen.
   const title = outdated ? "UPDATED breakfast order" : "Breakfast order";
@@ -395,17 +454,27 @@ function renderSend(empty) {
   $("whatsapp").ariaDisabled = String(empty);
   $("whatsapp").tabIndex = empty ? -1 : 0;
   $("whatsapp").textContent = outdated ? "Neue Fassung per WhatsApp senden" : "Per WhatsApp senden";
+  $("whatsapp").hidden = locked;
   $("copy").disabled = empty;
+  $("copy").hidden = locked;
+  $("lock").disabled = empty;
+  $("lock").hidden = locked;
+  $("lock").classList.toggle("next", handedOver && !outdated);
+  $("unlock").hidden = !locked;
 
-  $("sent").hidden = !sent;
-  $("sent").classList.toggle("outdated", outdated);
-  if (sent) {
-    const at = new Intl.DateTimeFormat("de-DE", {
+  $("sent").hidden = !handedOver && !locked;
+  $("sent").className = outdated ? "outdated" : locked ? "done" : "";
+  if (locked) {
+    const when = new Intl.DateTimeFormat("de-DE", {
       timeZone: config.timeZone, day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit",
-    }).format(sent.at);
+    }).format(at);
     $("sent").textContent = outdated
-      ? `Zuletzt am ${at} Uhr an WhatsApp übergeben. Seitdem hat sich etwas geändert.`
-      : `Am ${at} Uhr an WhatsApp übergeben. Seitdem unverändert.`;
+      ? `Am ${when} Uhr abgehakt, danach kam noch eine Änderung an. Bitte wieder öffnen und neu senden.`
+      : `Am ${when} Uhr als abgesendet abgehakt. Der Tag ist für alle eingefroren.`;
+  } else {
+    $("sent").textContent = outdated
+      ? "Seit der letzten WhatsApp-Nachricht hat sich etwas geändert. Bitte die neue Fassung senden."
+      : "Ist die Nachricht bei den Gastgebern? Dann hier abhaken.";
   }
 }
 

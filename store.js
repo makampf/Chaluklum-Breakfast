@@ -7,6 +7,8 @@
 //           nächste Tipp würde auf dem alten Wert weiterzählen.
 // pending = eigene Änderungen, die noch nicht gespeichert sind (Pfad -> Wert).
 //           Sie überleben ein Neuladen und werden bei Verbindung nachgereicht.
+//           Werte sind immer einzelne Felder, nie Objekte: Firebase lehnt es ab,
+//           ein Objekt und ein Feld darin im selben Schritt zu schreiben.
 
 const ROOT = "breakfast";
 const STALE_MS = 75_000; // Firebase sendet alle 30 s ein keep-alive
@@ -19,7 +21,7 @@ export function createStore({ databaseURL, onChange }) {
 
   let server = cached.server ?? {};
   let saved = {};
-  let pending = cached.pending ?? {};
+  let pending = flatten(cached.pending ?? {});
   let online = false;
   let writeFailed = false;
 
@@ -237,6 +239,13 @@ function setPath(root, parts, value) {
     node = node[part];
   }
   node[parts.at(-1)] = value;
+}
+
+function flatten(values, prefix = "") {
+  return Object.fromEntries(Object.entries(values).flatMap(([key, value]) =>
+    value && typeof value === "object"
+      ? Object.entries(flatten(value, `${prefix}${key}/`))
+      : [[prefix + key, value]]));
 }
 
 function getPath(root, parts) {
