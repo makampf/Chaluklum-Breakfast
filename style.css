@@ -112,6 +112,9 @@ h3 { margin: 0; padding: .4rem .75rem; background: var(--band); font: 700 1rem/1
 }
 .row .name { flex: 1; min-width: 0; padding: .3rem .5rem .3rem 0; }
 .row.variant { padding-left: 1.75rem; }
+.row.group .name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .75rem; padding-right: .75rem; }
+.row.group .name { font-weight: 700; }
+.row.group .milk { padding: .6rem 0; font-weight: 400; }
 .milk {
   display: block;
   padding: .3rem 0 .1rem;

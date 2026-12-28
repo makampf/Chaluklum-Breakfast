@@ -1,6 +1,8 @@
-import { config } from "./config.js";
-import { menu, lines } from "./menu.js";
-import { createStore } from "./store.js";
+// Die Nummer hinter ?v= bei Änderungen hier und in index.html erhöhen, sonst mischt der
+// Browser-Zwischenspeicher bis zu zehn Minuten lang alte und neue Dateien.
+import { config } from "./config.js?v=2";
+import { menu, lines } from "./menu.js?v=2";
+import { createStore } from "./store.js?v=2";
 
 const MAX_COUNT = 20;
 const PERSON_KEY = "breakfast:person";
@@ -138,19 +140,26 @@ function buildRow(item, label, variant) {
 for (const { title, items } of menu) {
   const box = h("div", { className: "category" }, h("h3", {}, title));
   for (const item of items) {
-    const { row, name } = buildRow(item, item.name, false);
-    box.append(row);
-    if (!item.variants.length) continue;
-    const variantRows = item.variants.map((v) => buildRow(v, v.name, true).row);
-    const toggle = h("button", { type: "button", className: "milk", ariaLabel: `${item.full} mit Hafer- oder Kokosmilch` }, "Hafer- oder Kokosmilch");
+    let name;
+    if (item.grouped) {
+      name = h("span", { className: "name" }, item.name);
+      box.append(h("div", { className: "row group" }, name), ...item.rows.map((r) => buildRow(r, r.name, true).row));
+    } else {
+      const main = buildRow(item.rows[0], item.name, false);
+      name = main.name;
+      box.append(main.row);
+    }
+    if (!item.milkRows.length) continue;
+    const milkRows = item.milkRows.map((r) => buildRow(r, r.name, true).row);
+    const toggle = h("button", { type: "button", className: "milk", ariaLabel: `${item.name} mit Hafer- oder Kokosmilch` }, "Hafer- oder Kokosmilch");
     toggle.onclick = () => {
       openMilk.add(item.id);
       render();
-      variantRows[0].querySelector(".more").focus({ preventScroll: true });
+      milkRows[0].querySelector(".more").focus({ preventScroll: true });
     };
     name.append(toggle);
-    box.append(...variantRows);
-    milkToggles.push({ item, toggle, variantRows });
+    box.append(...milkRows);
+    milkToggles.push({ item, toggle, milkRows });
   }
   $("menu").append(box);
 }
@@ -304,10 +313,10 @@ function renderOrder() {
     else entry.count.removeAttribute("role");
     entry.count.ariaLabel = count ? String(count) : null;
   }
-  for (const { item, toggle, variantRows } of milkToggles) {
-    const open = openMilk.has(item.id) || item.variants.some((v) => countOf(person, v.id));
+  for (const { item, toggle, milkRows } of milkToggles) {
+    const open = openMilk.has(item.id) || item.milkRows.some((r) => countOf(person, r.id));
     toggle.hidden = open;
-    for (const row of variantRows) row.hidden = !open;
+    for (const row of milkRows) row.hidden = !open;
   }
 
   const order = orderOf(person);

@@ -2,6 +2,7 @@
 // id:   Schlüssel in der Datenbank (nur a-z und _), nachträglich nicht ändern
 // full: ausgeschriebener Name für Übersicht und WhatsApp, falls abweichend
 // milk: true = zusätzlich mit Hafer- oder Kokosmilch bestellbar
+// iced: true = heiß oder kalt bestellbar
 const categories = [
   { title: "Egg", items: [
     { id: "fried_egg", name: "Fried Egg" },
@@ -45,12 +46,12 @@ const categories = [
     { id: "smoothie_mango", name: "Mango", full: "Mango Smoothie" },
   ] },
   { title: "Coffee", items: [
-    { id: "black_coffee", name: "Black Coffee" },
-    { id: "cappuccino", name: "Cappuccino", milk: true },
-    { id: "latte", name: "Latte", milk: true },
-    { id: "espresso", name: "Espresso" },
-    { id: "mocha", name: "Mocha", milk: true },
-    { id: "french_vanilla", name: "French Vanilla", milk: true },
+    { id: "black_coffee", name: "Black Coffee", iced: true },
+    { id: "cappuccino", name: "Cappuccino", iced: true, milk: true },
+    { id: "latte", name: "Latte", iced: true, milk: true },
+    { id: "espresso", name: "Espresso", iced: true },
+    { id: "mocha", name: "Mocha", iced: true, milk: true },
+    { id: "french_vanilla", name: "French Vanilla", iced: true, milk: true },
     { id: "hot_chocolate", name: "Hot Chocolate", milk: true },
   ] },
   { title: "Tea", items: [
@@ -72,28 +73,40 @@ const milks = [
   { suffix: "coconut", name: "Coconut milk" },
 ];
 
-// Jede bestellbare Zeile bekommt genau einen Schlüssel, Milchvarianten eingeschlossen.
+const temperatures = [
+  { suffix: "", name: "Hot" },
+  { suffix: "_iced", name: "Iced" },
+];
+
+// Eine Zeile je Ausführung. Heiß behält den Schlüssel ohne Zusatz, damit ältere
+// Bestellungen gültig bleiben.
+function rowsOf(item, milk) {
+  const full = item.full ?? item.name;
+  const milkId = milk ? `_${milk.suffix}` : "";
+  const milkText = milk ? ` (${milk.name.toLowerCase()})` : "";
+  if (!item.iced) return [{ id: item.id + milkId, name: milk?.name ?? item.name, full: full + milkText }];
+  return temperatures.map((t) => ({
+    id: item.id + milkId + t.suffix,
+    name: milk ? `${t.name}, ${milk.name.toLowerCase()}` : t.name,
+    full: `${t.name} ${full}${milkText}`,
+  }));
+}
+
+// rows sind immer sichtbar, milkRows erst auf Wunsch.
+// grouped: Der Name steht als Zwischenzeile über den Ausführungen.
 export const menu = categories.map(({ title, items }) => ({
   title,
-  items: items.map((item) => {
-    const full = item.full ?? item.name;
-    return {
-      id: item.id,
-      name: item.name,
-      full,
-      variants: item.milk
-        ? milks.map((m) => ({
-            id: `${item.id}_${m.suffix}`,
-            name: m.name,
-            full: `${full} (${m.name.toLowerCase()})`,
-          }))
-        : [],
-    };
-  }),
+  items: items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    grouped: Boolean(item.iced),
+    rows: rowsOf(item),
+    milkRows: item.milk ? milks.flatMap((milk) => rowsOf(item, milk)) : [],
+  })),
 }));
 
-// Flache Liste je Kategorie: Grundgericht, dann seine Varianten.
+// Flache Liste je Kategorie für Übersicht und WhatsApp.
 export const lines = menu.map(({ title, items }) => ({
   title,
-  items: items.flatMap((i) => [i, ...i.variants]),
+  items: items.flatMap((item) => [...item.rows, ...item.milkRows]),
 }));
